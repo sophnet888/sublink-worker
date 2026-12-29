@@ -52,6 +52,51 @@ export class SurgeConfigBuilder extends BaseConfigBuilder {
             case 'shadowsocks':
                 surgeProxy = `${proxy.tag} = ss, ${proxy.server}, ${proxy.server_port}, encrypt-method=${proxy.method}, password=${proxy.password}`;
                 break;
+            case 'vless':
+                surgeProxy = `${proxy.tag} = vless, ${proxy.server}, ${proxy.server_port}, username=${proxy.uuid}`;
+
+                if (proxy.flow) {
+                    surgeProxy += `, flow=${proxy.flow}`;
+                }
+
+                if (proxy.tls?.server_name) {
+                    surgeProxy += `, sni=${proxy.tls.server_name}`;
+                }
+
+                if (proxy.tls?.reality?.enabled) {
+                    if (!proxy.tls.reality.public_key) {
+                        return `# ${proxy.tag} - Missing REALITY public key`;
+                    }
+                    surgeProxy += `, reality-public-key=${proxy.tls.reality.public_key}`;
+                    if (proxy.tls.reality.short_id) {
+                        surgeProxy += `, reality-short-id=${proxy.tls.reality.short_id}`;
+                    }
+                } else if (proxy.tls?.enabled) {
+                    surgeProxy += ', tls=true';
+                    if (proxy.tls.insecure) {
+                        surgeProxy += ', skip-cert-verify=true';
+                    }
+                }
+
+                if (proxy.transport?.type === 'ws') {
+                    surgeProxy += ', ws=true';
+                    if (proxy.transport.path) {
+                        surgeProxy += `, ws-path=${proxy.transport.path}`;
+                    }
+                    const host = proxy.transport.headers?.Host || proxy.transport.headers?.host;
+                    if (host) {
+                        surgeProxy += `, ws-headers=Host:${host}`;
+                    }
+                } else if (proxy.transport?.type === 'grpc') {
+                    surgeProxy += ', grpc=true';
+                    if (proxy.transport.service_name) {
+                        surgeProxy += `, grpc-service-name=${proxy.transport.service_name}`;
+                    }
+                } else if (proxy.transport?.type && !['tcp', 'raw'].includes(proxy.transport.type)) {
+                    return `# ${proxy.tag} - Unsupported VLESS transport`;
+                }
+
+                break;
             case 'vmess':
                 surgeProxy = `${proxy.tag} = vmess, ${proxy.server}, ${proxy.server_port}, username=${proxy.uuid}`;
                 if (proxy.alter_id == 0) {
